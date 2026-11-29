@@ -12064,7 +12064,7 @@ pre .code {
   background-image: url(../imgs/header.jpg);
   background-size: cover;
   background-repeat: no-repeat;
-  background-position: center center;
+  background-position: center 15%;   /* was "center center": that cut the lamps off at the top on wide screens */
 }
 
 .header .overlay {
@@ -12239,14 +12239,6 @@ pre .code {
    ============================================= */
 
 /* ── Hero intro line + dual buttons ── */
-.header-intro {
-    font-size: 13px;
-    letter-spacing: 1px;
-    opacity: 0.75;
-    margin-top: -8px;
-    margin-bottom: 4px;
-    color: #444;
-}
 .header-buttons {
     display: flex;
     flex-wrap: wrap;
@@ -12710,12 +12702,16 @@ html[data-theme="dark"] { color-scheme: dark; }
 }
 
 /* hero */
+[data-theme="dark"] .header {
+    background-image: url(../imgs/header_dark.webp);
+    background-color: #0b1020;
+}
+/* the dark picture is already dark: only fade its bottom into the page colour (#111) */
 [data-theme="dark"] .header .overlay {
-    background-image: linear-gradient(to top, #111 0%, rgba(17, 17, 17, 0.72) 55%, rgba(48, 40, 88, 0.82) 100%);
+    background-image: linear-gradient(to top, #111 0%, #111 4%, rgba(17, 17, 17, 0.55) 24%, rgba(17, 17, 17, 0) 54%);
 }
 [data-theme="dark"] .header-title,
 [data-theme="dark"] .header .header-content .header-title .up { color: #ddd; }
-[data-theme="dark"] .header-intro { color: #ddd; }
 
 /* cards */
 [data-theme="dark"] .edu-card,
@@ -13230,3 +13226,29 @@ html[data-theme="dark"] { color-scheme: dark; }
     .about-extra { margin-top: 64px; }
     .about-extra .about-subheading { font-size: 22px; margin-bottom: 22px; }
 }
+
+
+/* =============================================
+   Hero typing line (replaces "ASPIRING DATA ANALYST"). Look taken from a screen recording of another site:
+   sentence case, regular weight, grey text, a thin "|" cursor that blinks while the word is held.
+   ============================================= */
+.header .header-content .header-subtitle.header-typed {
+    font-size: calc(18px + (34 - 18) * ((100vw - 300px) / (1300 - 300)));
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    line-height: 1.3;
+    min-height: 1.3em;
+    opacity: 1;
+    color: #4a4d63;
+    margin-top: -4px;
+    margin-bottom: 18px;
+    position: relative;          /* sit above the hero's translucent overlay, which would otherwise wash the text out */
+    z-index: 2;
+}
+[data-theme="dark"] .header .header-content .header-subtitle.header-typed { color: #cfd0dc; }
+.typed-wrap { display: inline; }
+.typed-cursor { display: inline-block; margin-left: -3px; font-weight: 300; opacity: 1; }   /* tight against the last letter, like the reference */
+.typed-cursor.is-blinking { animation: typedBlink 0.7s infinite; }
+@keyframes typedBlink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .typed-cursor.is-blinking { animation: none; } }

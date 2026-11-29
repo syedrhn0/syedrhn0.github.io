@@ -294,3 +294,43 @@ $('#nav-toggle').click(function(){
     nav.addEventListener('transitionend', place);
     if (window.ResizeObserver) { new ResizeObserver(settle).observe(document.documentElement); }
 })();
+
+
+// Hero typing effect. Timing measured from the reference video: type ~100-150ms per letter, erase ~30-45ms per letter,
+// hold ~700ms with a blinking cursor, then the next word starts right after the last letter is erased. Loops forever.
+(function () {
+    var wrap = document.getElementById('typed-wrap');
+    if (!wrap) { return; }
+    var words = ['Data Analyst', 'ML Enthusiast', 'Python Developer', 'AI Solutions Builder', 'Data Science Practitioner'];
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (reduceMotion.matches) {                       // no animation: just show every word
+        wrap.textContent = words.join(' \u2022 ');
+        return;
+    }
+    var text = document.createElement('span'), cursor = document.createElement('span');
+    text.className = 'typed-text';
+    cursor.className = 'typed-cursor'; cursor.textContent = '|';
+    wrap.appendChild(text); wrap.appendChild(cursor);
+
+    var TYPE_SPEED = 100, BACK_SPEED = 30, BACK_DELAY = 700;
+    function human(speed) { return Math.round(Math.random() * speed / 2) + speed; }   // slightly uneven, like a real typist
+    var word = 0, pos = 0;
+    function blink(on) { cursor.classList.toggle('is-blinking', on); }
+    function typeNext() {
+        setTimeout(function () {
+            blink(false);
+            pos++;
+            text.textContent = words[word].slice(0, pos);
+            if (pos >= words[word].length) { blink(true); setTimeout(eraseNext, BACK_DELAY); } else { typeNext(); }
+        }, human(TYPE_SPEED));
+    }
+    function eraseNext() {
+        setTimeout(function () {
+            blink(false);
+            pos--;
+            text.textContent = words[word].slice(0, pos);
+            if (pos > 0) { eraseNext(); } else { word = (word + 1) % words.length; typeNext(); }
+        }, human(BACK_SPEED));
+    }
+    typeNext();
+})();
