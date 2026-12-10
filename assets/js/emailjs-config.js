@@ -8,7 +8,7 @@
  * NEVER add your EmailJS Private Key, Gmail password, or other secret here.
  */
 window.EMAILJS_CONFIG = {
-    publicKey: 8oDYkPW9cIgNp26Qz,
-    serviceID: service_hfod26f,
-    templateID: template_oxocjlt
+    publicKey: '8oDYkPW9cIgNp26Qz',
+    serviceID: 'service_hfod26f',
+    templateID: 'template_oxocjlt'
 };
