@@ -296,12 +296,11 @@ $('#nav-toggle').click(function(){
 })();
 
 
-// Hero typing effect. Timing measured from the reference video: type ~100-150ms per letter, erase ~30-45ms per letter,
-// hold ~700ms with a blinking cursor, then the next word starts right after the last letter is erased. Loops forever.
+// Hero typing effect (the skills after "I work with"). Loops forever; pace matched to the reference video (see numbers below).
 (function () {
     var wrap = document.getElementById('typed-wrap');
     if (!wrap) { return; }
-    var words = ['Data Analyst', 'ML Enthusiast', 'Python Developer', 'AI Solutions Builder', 'Data Science Practitioner'];
+    var words = ['Python', 'SQL', 'Power BI', 'Excel', 'Machine Learning'];       // shown after the fixed text "I work with"
     var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (reduceMotion.matches) {                       // no animation: just show every word
         wrap.textContent = words.join(' \u2022 ');
@@ -312,8 +311,12 @@ $('#nav-toggle').click(function(){
     cursor.className = 'typed-cursor'; cursor.textContent = '|';
     wrap.appendChild(text); wrap.appendChild(cursor);
 
-    var TYPE_SPEED = 100, BACK_SPEED = 30, BACK_DELAY = 700;
-    function human(speed) { return Math.round(Math.random() * speed / 2) + speed; }   // slightly uneven, like a real typist
+    // Pace measured from the reference video: ~120-143ms per letter, ~0.9-0.97s hold, ~18-23ms per letter erasing.
+    // Set to the slower end of that range.
+    var TYPE_MIN = 120, TYPE_MAX = 160;      // ms between typed letters
+    var BACK_MIN = 18, BACK_MAX = 28;        // ms between erased letters
+    var HOLD = 910;                          // finished word stays on screen ~0.93s before erasing starts
+    function between(min, max) { return Math.round(min + Math.random() * (max - min)); }   // slightly uneven, like a real typist
     var word = 0, pos = 0;
     function blink(on) { cursor.classList.toggle('is-blinking', on); }
     function typeNext() {
@@ -321,8 +324,8 @@ $('#nav-toggle').click(function(){
             blink(false);
             pos++;
             text.textContent = words[word].slice(0, pos);
-            if (pos >= words[word].length) { blink(true); setTimeout(eraseNext, BACK_DELAY); } else { typeNext(); }
-        }, human(TYPE_SPEED));
+            if (pos >= words[word].length) { blink(true); setTimeout(eraseNext, HOLD); } else { typeNext(); }
+        }, between(TYPE_MIN, TYPE_MAX));
     }
     function eraseNext() {
         setTimeout(function () {
@@ -330,7 +333,302 @@ $('#nav-toggle').click(function(){
             pos--;
             text.textContent = words[word].slice(0, pos);
             if (pos > 0) { eraseNext(); } else { word = (word + 1) % words.length; typeNext(); }
-        }, human(BACK_SPEED));
+        }, between(BACK_MIN, BACK_MAX));
     }
     typeNext();
+})();
+
+
+// Contact: size the big headline from the container width (first line = 70% of it), whatever font / screen size is in use.
+(function () {
+    var head = document.getElementById('contact-headline');
+    if (!head) { return; }
+    var line = head.querySelector('.ch-line-1'), box = head.parentNode, TRACKING = 0.065, SCALE = 0.7, frame;
+    function fit() {
+        var cs = getComputedStyle(box);
+        var avail = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        if (avail <= 0) { return; }
+        head.style.fontSize = '100px';
+        var w100 = line.getBoundingClientRect().width;               // natural width at 100px (includes the tight letter-spacing)
+        if (!w100) { return; }
+        var full = avail / (w100 / 100 + TRACKING);                   // size that would fill the whole container width
+        var size = full * SCALE;                                      // 30% smaller; the left edge stays put, the line ends earlier
+        head.style.fontSize = Math.max(20, Math.min(105, size)).toFixed(2) + 'px';
+    }
+    fit();
+    window.addEventListener('resize', function () { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); });
+    window.addEventListener('load', fit);
+    if (document.fonts && document.fonts.ready) { document.fonts.ready.then(fit); }
+})();
+
+// Contact form: sends messages through EmailJS without opening the visitor's email app.
+// Configure the public values in assets/js/emailjs-config.js.
+// Never put an EmailJS Private Key or an email account password in this file.
+(function () {
+    var form = document.getElementById('contact-form');
+    if (!form) { return; }
+
+    var config = window.EMAILJS_CONFIG || {};
+    var TO = 'syedrhn0@gmail.com';
+    var emailjsInitialized = false;
+    var fields = [
+        { el: document.getElementById('cf-name'), err: document.getElementById('cf-name-err'),
+          check: function (v) { return v ? '' : 'Please enter your name.'; } },
+        { el: document.getElementById('cf-email'), err: document.getElementById('cf-email-err'),
+          check: function (v) { return !v ? 'Please enter your email address.' : (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? '' : 'Please enter a valid email address.'); } },
+        { el: document.getElementById('cf-message'), err: document.getElementById('cf-message-err'),
+          check: function (v) { return v ? '' : 'Please write a short message.'; } }
+    ];
+    var status = document.getElementById('cf-status');
+    var button = form.querySelector('.contact-submit');
+    var buttonHtml = button.innerHTML;
+    var honeypot = document.getElementById('cf-company');
+    var busy = false;
+
+    function validateOne(f) {
+        var msg = f.check(f.el.value.trim());
+        f.err.textContent = msg;
+        f.el.classList.toggle('is-invalid', !!msg);
+        f.el.setAttribute('aria-invalid', msg ? 'true' : 'false');
+        return !msg;
+    }
+    function clearErrors() {
+        fields.forEach(function (f) {
+            f.err.textContent = '';
+            f.el.classList.remove('is-invalid');
+            f.el.removeAttribute('aria-invalid');
+        });
+    }
+    function setStatus(kind, text) {
+        status.className = 'cf-status' + (kind ? ' ' + kind : '');
+        status.textContent = text;
+    }
+    function mailtoUrl(name, email, message) {
+        return 'mailto:' + TO + '?subject=' + encodeURIComponent('Portfolio enquiry from ' + name) +
+            '&body=' + encodeURIComponent('Name: ' + name + '\nEmail: ' + email + '\n\n' + message);
+    }
+    function showSuccess(name) {
+        setStatus('is-ok', 'Thank you, ' + name + '! Your message has been sent. I’ll get back to you soon.');
+        form.reset();
+        clearErrors();
+    }
+    function showFailure(name, email, message) {
+        status.className = 'cf-status is-error';
+        status.textContent = 'Sorry, your message couldn’t be sent right now. Please try again, or ';
+        var a = document.createElement('a');
+        a.href = mailtoUrl(name, email, message);
+        a.textContent = 'send it from your email app';
+        status.appendChild(a);
+        status.appendChild(document.createTextNode(' instead.'));
+    }
+    function finishSending() {
+        busy = false;
+        button.disabled = false;
+        button.innerHTML = buttonHtml;
+        form.removeAttribute('aria-busy');
+    }
+
+    fields.forEach(function (f) {
+        f.el.addEventListener('input', function () {
+            if (f.el.classList.contains('is-invalid')) { validateOne(f); }
+        });
+        f.el.addEventListener('blur', function () {
+            if (f.el.value.trim()) { validateOne(f); }
+        });
+    });
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (busy) { return; }
+
+        setStatus('', '');
+        var firstBad = null;
+        fields.forEach(function (f) {
+            if (!validateOne(f) && !firstBad) { firstBad = f.el; }
+        });
+        if (firstBad) { firstBad.focus(); return; }
+
+        var name = fields[0].el.value.trim();
+        var email = fields[1].el.value.trim();
+        var message = fields[2].el.value.trim();
+
+        // Basic honeypot: quietly ignore submissions made by bots that fill the hidden field.
+        if (honeypot && honeypot.value) { form.reset(); return; }
+
+        if (!window.emailjs ||
+            !config.publicKey || !config.serviceID || !config.templateID ||
+            config.publicKey.indexOf('YOUR_') === 0 ||
+            config.serviceID.indexOf('YOUR_') === 0 ||
+            config.templateID.indexOf('YOUR_') === 0) {
+            showFailure(name, email, message);
+            return;
+        }
+
+        busy = true;
+        button.disabled = true;
+        button.textContent = 'Sending…';
+        form.setAttribute('aria-busy', 'true');
+        setStatus('', 'Sending your message…');
+
+        var templateParams = {
+            from_name: name,
+            reply_to: email,
+            message: message
+        };
+
+        try {
+            if (!emailjsInitialized) {
+                window.emailjs.init({
+                    publicKey: config.publicKey,
+                    blockHeadless: true,
+                    limitRate: {
+                        id: 'portfolio-contact-form',
+                        throttle: 10000
+                    }
+                });
+                emailjsInitialized = true;
+            }
+        } catch (error) {
+            if (window.console && console.error) { console.error('EmailJS initialization error:', error); }
+            showFailure(name, email, message);
+            finishSending();
+            return;
+        }
+
+        window.emailjs.send(config.serviceID, config.templateID, templateParams)
+            .then(function () {
+                showSuccess(name);
+            }).catch(function (error) {
+            // Keep the visitor's message in the form and offer a mail-app fallback.
+            if (window.console && console.error) { console.error('EmailJS contact form error:', error); }
+            showFailure(name, email, message);
+        }).then(finishSending);
+    });
+})();
+
+// Back to top: appears after scrolling down a little, scrolls smoothly to the top of the page.
+(function () {
+    var btn = document.getElementById('back-to-top');
+    if (!btn) { return; }
+    var SHOW_AFTER = 500, ticking = false;
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    function update() {
+        ticking = false;
+        btn.classList.toggle('is-visible', (window.pageYOffset || document.documentElement.scrollTop) > SHOW_AFTER);
+    }
+    window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+    window.addEventListener('resize', update);
+    btn.addEventListener('click', function () {
+        window.scrollTo({ top: 0, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+        btn.blur();
+    });
+    update();
+})();
+
+
+// My Journey (same behaviour as the reference site): the first tile starts selected and the selection changes ONLY when
+// a timeline item or a tile is clicked. Scrolling or hovering never changes it, and clicking does not scroll the page.
+(function () {
+    var section = document.getElementById('journey');
+    if (!section) { return; }
+    var cards = [].slice.call(section.querySelectorAll('.jr-card'));
+    var items = [].slice.call(section.querySelectorAll('.jr-tl-item'));
+    var reveal = [].slice.call(section.querySelectorAll('.jr-head, .jr-timeline, .jr-card'));
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    function setActive(i) {
+        cards.forEach(function (c, n) { c.classList.toggle('is-active', n === i); });
+        items.forEach(function (t, n) {
+            var on = n === i;
+            t.classList.toggle('is-active', on);
+            var link = t.querySelector('.jr-tl-link');
+            if (link) { if (on) { link.setAttribute('aria-current', 'true'); } else { link.removeAttribute('aria-current'); } }
+        });
+    }
+
+    items.forEach(function (t, n) {
+        var link = t.querySelector('.jr-tl-link');
+        if (link) { link.addEventListener('click', function (e) { e.preventDefault(); setActive(n); }); }
+    });
+    cards.forEach(function (c, n) {
+        c.addEventListener('click', function () { setActive(n); });
+        c.addEventListener('keydown', function (e) {
+            if ((e.key === 'Enter' || e.key === ' ') && e.target === c) { e.preventDefault(); setActive(n); }
+        });
+    });
+    setActive(0);
+
+    // reveal on scroll
+    if ('IntersectionObserver' in window && !reduceMotion.matches) {
+        section.classList.add('js-ready');
+        var io = new IntersectionObserver(function (entries) {
+            entries.forEach(function (en) {
+                if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); }
+            });
+        }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+        reveal.forEach(function (el) { io.observe(el); });
+    }
+})();
+
+
+// Certificate lightbox: clicking a certificate shows it in this same page and tab (like the reference recording).
+// Closes with the round button, a click outside the panel, or Esc. The PDF link on each card is only a no-JavaScript fallback.
+(function () {
+    var viewport = document.getElementById('cert-marquee');
+    var box = document.getElementById('cert-lightbox');
+    if (!viewport || !box) { return; }
+    var img = document.getElementById('cert-lightbox-img');
+    var panel = document.getElementById('cert-lightbox-panel');
+    var closeBtn = document.getElementById('cert-lightbox-close');
+    var root = document.documentElement;
+    var opener = null, restoreFocus = false, closeTimer = null, token = 0;
+
+    function openWith(card, byKeyboard) {
+        var src = card.getAttribute('data-full');
+        if (!src) { return false; }
+        var thumb = card.querySelector('img');
+        var loader = new Image(), mine = ++token;
+        loader.onload = function () {
+            if (mine !== token) { return; }
+            clearTimeout(closeTimer);
+            img.src = src;
+            img.alt = thumb ? thumb.alt.replace(/^Certificate preview:\s*/i, 'Certificate: ') : 'Certificate';
+            var gap = window.innerWidth - root.clientWidth;               // keep the page from jumping when the scrollbar goes away
+            if (gap > 0) { document.body.style.paddingRight = gap + 'px'; }
+            root.classList.add('cert-lightbox-open');
+            viewport.classList.add('is-modal');
+            opener = card; restoreFocus = byKeyboard;
+            box.hidden = false;
+            void box.offsetWidth;                                         // let the browser paint the start state, then animate in
+            box.classList.add('is-open');
+            closeBtn.focus({ preventScroll: true });
+        };
+        loader.onerror = function () { if (mine === token) { window.location.href = card.getAttribute('href'); } };   // fallback: same-tab PDF
+        loader.src = src;
+        return true;
+    }
+    function close() {
+        if (box.hidden) { return; }
+        token++;
+        box.classList.remove('is-open');
+        closeTimer = setTimeout(function () {
+            box.hidden = true; img.removeAttribute('src');
+            root.classList.remove('cert-lightbox-open'); document.body.style.paddingRight = '';
+            viewport.classList.remove('is-modal');
+            if (restoreFocus && opener && opener.isConnected) { opener.focus({ preventScroll: true }); }
+            opener = null;
+        }, 260);
+    }
+
+    viewport.addEventListener('click', function (e) {
+        var card = e.target.closest && e.target.closest('.cm-card');
+        if (!card || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button > 0) { return; }
+        if (openWith(card, e.detail === 0)) { e.preventDefault(); }
+    });
+    box.addEventListener('click', function (e) { if (!panel.contains(e.target) || closeBtn.contains(e.target)) { close(); } });
+    document.addEventListener('keydown', function (e) {
+        if (box.hidden) { return; }
+        if (e.key === 'Escape') { e.preventDefault(); close(); }
+        else if (e.key === 'Tab') { e.preventDefault(); closeBtn.focus(); }      // the close button is the only control inside
+    });
 })();
